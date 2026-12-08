@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+/* CloudGenie control deck — an isometric floor of frosted glass tiles.
+   Every module is a tile; select one and it rises in glossy cobalt. */
+:root {
+    --ink: #EEF2FF;
+    --muted: #A3AECF;
+    --dim: #7682AB;
+    --cobalt: #4C6FFF;
+    --cobalt-hi: #8DA6FF;
+    --cobalt-lo: #2A44C8;
+    --ok: #3DD68C;
+    --warn: #F2B53A;
+    --crit: #FF5D6C;
+    --idle: #4A5578;
+    --spring: cubic-bezier(.34, 1.4, .5, 1);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --S: 92px;
+    --R: 16px;
+}
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ink);
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+/* ---------- header ---------- */
+.head { position: fixed; left: 5vw; top: 30px; z-index: 20; display: flex; flex-direction: column; gap: 14px; }
+.head .eyebrow { color: var(--dim); }
+.head h1 { margin: 0; font-size: clamp(26px, 2.6vw, 38px); font-weight: 800; letter-spacing: -.045em; line-height: 1.02; }
+.head h1 em { font-style: normal; color: var(--cobalt-hi); }
+.tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 4px;
+    width: max-content;
+    border-radius: 999px;
+    background: rgba(14, 21, 50, .72);
+    border: 1px solid rgba(127, 155, 255, .2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 24px -14px rgba(0, 0, 0, .7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+.tabs button { padding: 8px 14px; border-radius: 999px; color: var(--muted); transition: background .3s var(--ease), color .3s var(--ease); }
+.tabs button:hover { color: var(--ink); }
+.tabs button.on { background: var(--cobalt); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 18px -2px rgba(76, 111, 255, .8); }
+
+/* ---------- the floor ---------- */
+.scene { position: fixed; left: 0; top: 0; width: 0; height: 0; perspective: 2200px; perspective-origin: 0 0; }
+.plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; transform-origin: 0 0; }
+.cell { position: absolute; width: var(--S); height: var(--S); transform-style: preserve-3d; }
+.layer {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--R);
+    background: #18234E;
+    transition: background-color .45s var(--ease);
+}
+.cap {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--R);
+    background: linear-gradient(135deg, rgba(48, 64, 124, .97), rgba(22, 31, 70, .97));
+    box-shadow: inset 0 0 0 1px rgba(150, 172, 255, calc(.16 + var(--heat, 0) * .6)), inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -10px 18px rgba(0, 0, 0, .25), 0 0 calc(var(--heat, 0) * 26px) rgba(76, 111, 255, calc(var(--heat, 0) * .55));
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+.cap::before { /* the cobalt state fades in over the glass */
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+        radial-gradient(120% 80% at 18% 12%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 45%),
+        linear-gradient(140deg, var(--cobalt-hi), var(--cobalt) 55%, var(--cobalt-lo));
+    opacity: 0;
+    transition: opacity .45s var(--ease);
+}
+.cap svg { position: relative; width: 42%; height: 42%; fill: none; stroke: #DCE4FF; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s var(--ease); }
+.cap .no { position: absolute; left: 11%; bottom: 9%; font-size: calc(var(--S) * .1); font-weight: 700; letter-spacing: .06em; color: var(--dim); transition: color .4s var(--ease); }
+.cap .led { position: absolute; right: 12%; top: 12%; width: calc(var(--S) * .075); height: calc(var(--S) * .075); border-radius: 50%; background: var(--idle); box-shadow: 0 0 0 3px rgba(6, 10, 24, .6); }
+.led { background: var(--idle); }
+.led.ok { background: var(--ok); } .led.warn { background: var(--warn); } .led.crit { background: var(--crit); } .led.ai { background: var(--cobalt-hi); }
+.cap .led.ok { box-shadow: 0 0 8px var(--ok); } .cap .led.warn { box-shadow: 0 0 8px var(--warn); } .cap .led.ai { box-shadow: 0 0 8px var(--cobalt-hi); }
+.led.crit { animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { box-shadow: 0 0 0 3px rgba(6, 10, 24, .6), 0 0 14px 4px rgba(255, 93, 108, .6); } }
+.shadow {
+    position: absolute;
+    inset: 6%;
+    border-radius: var(--R);
+    background: rgba(0, 0, 0, .5);
+    filter: blur(10px);
+    transform: translateZ(0) scale(.9);
+    transition: background-color .45s var(--ease), filter .6s var(--ease);
+}
+.cell.mod { cursor: pointer; }
+.cell.sel .cap::before { opacity: 1; }
+.cell.sel .cap svg { stroke: #fff; }
+.cell.sel .cap .no { color: rgba(255, 255, 255, .8); }
+.cell.sel .layer { background-color: var(--cobalt-lo); }
+.cell.sel .cap { box-shadow: inset 0 0 0 1px rgba(190, 205, 255, .6), 0 0 34px rgba(76, 111, 255, .75); }
+.cell.sel .shadow { background-color: rgba(76, 111, 255, .55); filter: blur(26px); }
+.cell.dim .cap svg { stroke: var(--dim); }
+.cell.dim > * { opacity: .45; }
+.cell > * { opacity: var(--op, 1); }
+
+.filler .layer { background: rgba(18, 27, 62, .85); }
+.filler .cap { background: linear-gradient(135deg, rgba(34, 47, 98, calc(.55 + var(--heat, 0) * .35)), rgba(14, 21, 48, .6)); box-shadow: inset 0 0 0 1px rgba(140, 165, 255, calc(.10 + var(--heat, 0) * .55)), 0 0 calc(var(--heat, 0) * 22px) rgba(76, 111, 255, calc(var(--heat, 0) * .45)); }
+
+.etch { position: absolute; white-space: nowrap; transform: translateZ(1px); color: rgba(160, 182, 255, .32); font-size: calc(var(--S) * .13); font-weight: 800; letter-spacing: .32em; }
+
+.spot {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 640px;
+    height: 640px;
+    margin: -320px 0 0 -320px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(76, 111, 255, .30), rgba(76, 111, 255, .08) 40%, rgba(76, 111, 255, 0) 68%);
+    opacity: 0;
+    transition: opacity .4s var(--ease);
+}
+.spot.on { opacity: 1; }
+
+/* ---------- floating name chip ---------- */
+.chip {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 15;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(14, 21, 50, .94);
+    border: 1px solid rgba(127, 155, 255, .3);
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .8);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, -100%) scale(.6);
+    opacity: 0;
+    transition: opacity .18s var(--ease), transform .3s var(--spring);
+}
+.chip.show { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.chip.sel { background: var(--cobalt); color: #fff; border-color: #8DA6FF; box-shadow: 0 0 22px -4px rgba(76, 111, 255, .9); }
+
+/* ---------- detail panel ---------- */
+.panel {
+    position: fixed;
+    right: 4.5vw;
+    top: 50%;
+    transform: translateY(-50%);
+    width: min(370px, 32vw);
+    max-height: calc(100% - 48px);
+    overflow: auto;
+    z-index: 20;
+    box-sizing: border-box;
+    padding: 26px;
+    border-radius: 24px;
+    background: rgba(12, 18, 44, .74);
+    border: 1px solid rgba(127, 155, 255, .18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 2px rgba(0, 0, 0, .3), 0 30px 60px -30px rgba(0, 0, 0, .8);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    scrollbar-width: none;
+}
+.panel::-webkit-scrollbar { display: none; }
+.swap { display: flex; flex-direction: column; gap: 12px; }
+.kick { color: var(--cobalt-hi); }
+.pname { font-size: 34px; font-weight: 800; letter-spacing: -.05em; line-height: 1; margin: 2px 0 2px; }
+.live { display: inline-flex; align-items: center; gap: 9px; width: max-content; max-width: 100%; padding: 7px 12px 7px 10px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(127, 155, 255, .18); font-size: 13px; font-weight: 600; }
+.live .led { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
+.pdesc { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.pmeta { color: var(--dim); }
+.go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 46px;
+    margin-top: 6px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #6A88FF, var(--cobalt));
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 12px 28px -10px rgba(76, 111, 255, .9);
+    transition: transform .25s var(--spring), box-shadow .25s var(--ease);
+}
+.go:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 16px 32px -10px rgba(76, 111, 255, 1); }
+.go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.index { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(150, 172, 255, .12); display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+.index .lbl { grid-column: 1 / -1; color: var(--dim); margin-bottom: 6px; }
+.index button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: left; transition: background .2s, color .2s; }
+.index button:hover { background: rgba(255, 255, 255, .05); color: var(--ink); }
+.index button.on { color: var(--cobalt-hi); }
+.index .led { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; }
+.hint { margin-top: 14px; color: var(--dim); font-size: 11.5px; }
+
+/* ---------- light theme (toggle) ---------- */
+body.light { --ink: #16181D; --muted: #5E6474; --dim: #8A90A0; --cobalt: #2B4FE0; --cobalt-hi: #5677FF; --cobalt-lo: #1A33A6; --ok: #1E9E6A; --warn: #C98A12; --crit: #D93A3A; --idle: #A9AFBD; }
+body.light .head h1 em { color: var(--cobalt); }
+body.light .tabs { background: rgba(255, 255, 255, .62); border-color: rgba(255, 255, 255, .95); box-shadow: inset 0 1px 0 #fff, 0 10px 24px -14px rgba(20, 32, 90, .3); }
+body.light .layer { background: #CBD1DC; }
+body.light .cap { background: linear-gradient(135deg, rgba(255, 255, 255, .97), rgba(234, 237, 244, .9)); box-shadow: inset 0 0 0 1px #fff, inset 0 -10px 18px rgba(150, 162, 196, .2), 0 0 calc(var(--heat, 0) * 22px) rgba(43, 79, 224, calc(var(--heat, 0) * .3)); }
+body.light .cap svg { stroke: #16181D; }
+body.light .cap .led { box-shadow: 0 0 0 3px rgba(255, 255, 255, .7); }
+body.light .shadow { background: rgba(26, 40, 110, .22); }
+body.light .cell.sel .cap { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 0 26px rgba(43, 79, 224, .45); }
+body.light .cell.sel .cap svg { stroke: #fff; }
+body.light .cell.sel .shadow { background-color: rgba(43, 79, 224, .42); }
+body.light .filler .layer { background: rgba(210, 216, 228, .7); }
+body.light .filler .cap { background: linear-gradient(135deg, rgba(255, 255, 255, calc(.7 + var(--heat, 0) * .25)), rgba(240, 242, 247, .45)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 calc(var(--heat, 0) * 20px) rgba(43, 79, 224, calc(var(--heat, 0) * .25)); }
+body.light .etch { color: rgba(22, 24, 29, .34); }
+body.light .spot { background: radial-gradient(circle, rgba(43, 79, 224, .16), rgba(43, 79, 224, .04) 40%, rgba(43, 79, 224, 0) 68%); }
+body.light .chip { background: rgba(255, 255, 255, .94); border-color: #fff; box-shadow: 0 10px 24px -10px rgba(20, 32, 90, .35); }
+body.light .chip.sel { background: #16181D; border-color: #16181D; box-shadow: none; }
+body.light .panel { background: rgba(255, 255, 255, .66); border-color: rgba(255, 255, 255, .95); box-shadow: inset 0 1px 0 #fff, 0 30px 60px -30px rgba(20, 32, 90, .35); }
+body.light .live { background: rgba(255, 255, 255, .8); border-color: #fff; }
+body.light .index { border-top-color: rgba(22, 24, 29, .08); }
+body.light .index button:hover { background: rgba(255, 255, 255, .8); }
+body.light .go { background: linear-gradient(180deg, #5677FF, #2B4FE0); }
+
+/* ---------- Genie: the robot who lives on the deck ---------- */
+.genie { position: fixed; left: 0; top: 0; z-index: 25; width: var(--gw, 96px); height: calc(var(--gw, 96px) * 1.3036); transform: translate(-50%, -94%); pointer-events: none; }
+.genie svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; cursor: pointer; pointer-events: auto; transition: transform .3s var(--ease); }
+.genie.left svg { transform: scaleX(-1); }
+.genie svg * { transform-box: fill-box; }
+.genie .upper, .genie .shin, .genie .foot, .genie .arm-l, .genie .arm-r { transition: transform .7s var(--spring); }
+.genie .leg-l, .genie .leg-r { transform-origin: 50% 0; }
+.genie .shin { transform-origin: 50% 100%; }
+.genie .arm-l, .genie .arm-r { transform-origin: 50% 8%; }
+.genie .head { transform-origin: 50% 100%; transform: rotate(calc(var(--ex, 0) * 8deg)); transition: transform .3s ease; }
+.genie .pupil { transform: translate(calc(var(--ex, 0) * 4px), calc(var(--ey, 0) * 3px)); transition: transform .1s linear; }
+.genie .eyes { transform-origin: 50% 50%; animation: g-blink 4.4s infinite; }
+.genie .core, .genie .tip { animation: g-pulse 1.8s ease-in-out infinite; }
+.genie .body-bob { animation: g-breathe 3s ease-in-out infinite; transform-origin: 50% 100%; }
+.genie .gshadow { transform-origin: 50% 50%; transition: transform .7s var(--spring); }
+/* sitting: body lowered onto the tile, shins tucked, feet poking out */
+.genie.sit .upper { transform: translateY(19px); }
+.genie.sit .shin { transform: scaleY(.15); }
+.genie.sit .leg-l .foot { transform: translate(-7px, -1px) rotate(-12deg); }
+.genie.sit .leg-r .foot { transform: translate(7px, -1px) rotate(12deg); }
+.genie.sit .arm-l { transform: rotate(-12deg); }
+.genie.sit .arm-r { transform: rotate(12deg); }
+.genie.sit .gshadow { transform: scaleX(1.15); }
+/* walking */
+.genie.walk .leg-l { animation: g-step .42s ease-in-out infinite alternate; }
+.genie.walk .leg-r { animation: g-step .42s ease-in-out infinite alternate-reverse; }
+.genie.walk .arm-l { animation: g-swing .42s ease-in-out infinite alternate; }
+.genie.walk .arm-r { animation: g-swing .42s ease-in-out infinite alternate-reverse; }
+.genie.walk .body-bob { animation: g-bob .21s ease-in-out infinite alternate; }
+/* waving + hover */
+.genie.wave .arm-r { animation: g-wave .45s ease-in-out infinite alternate; }
+.genie.hover .body-bob { animation: g-hop .5s cubic-bezier(.34, 1.6, .5, 1) infinite alternate; }
+.genie.hover .arm-r { animation: g-wave .35s ease-in-out infinite alternate; }
+@keyframes g-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
+@keyframes g-pulse { 50% { opacity: .45; } }
+@keyframes g-breathe { 50% { transform: translateY(-2.5px); } }
+@keyframes g-bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes g-hop { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+@keyframes g-step { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+@keyframes g-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes g-wave { from { transform: rotate(-155deg); } to { transform: rotate(-112deg); } }
+.say {
+    position: absolute;
+    left: 96%;
+    bottom: 42%;
+    width: max-content;
+    max-width: 250px;
+    padding: 11px 14px;
+    border-radius: 16px 16px 16px 4px;
+    background: rgba(14, 21, 50, .95);
+    border: 1px solid rgba(127, 155, 255, .35);
+    box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .8), 0 0 24px -8px rgba(76, 111, 255, .6);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    pointer-events: none;
+    transform-origin: 0 100%;
+    transform: scale(.6) translateY(6px);
+    opacity: 0;
+    transition: opacity .2s var(--ease), transform .35s var(--spring);
+}
+.say.on { opacity: 1; transform: none; }
+/* flipped (right half): the tiles sit up-left, so the bubble opens below-left over empty tiles */
+.say.flip { left: auto; right: 38%; bottom: auto; top: 98%; border-radius: 16px 4px 16px 16px; transform-origin: 100% 0; }
+/* phones: a narrower bubble just below Genie */
+.say.below { left: auto; right: 0; bottom: auto; top: 98%; box-sizing: border-box; max-width: 160px; font-size: 12px; padding: 9px 12px; border-radius: 14px 4px 14px 14px; transform-origin: 100% 0; }
+.say b { color: var(--cobalt-hi); }
+.say .caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cobalt-hi); animation: g-pulse .8s steps(2) infinite; }
+body.light .say { background: rgba(255, 255, 255, .97); border-color: rgba(43, 79, 224, .22); box-shadow: 0 14px 30px -12px rgba(20, 32, 90, .35); }
+body.light .say b { color: var(--cobalt); }
+@media (prefers-reduced-motion: reduce) {
+    .genie *, .genie { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 899px) {
+    .head { left: 18px; right: 18px; top: 16px; gap: 10px; }
+    .head h1 { font-size: 24px; }
+    .tabs button { padding: 7px 11px; }
+    .panel { left: 14px; right: 14px; width: auto; top: auto; bottom: 84px; transform: none; padding: 20px; max-height: 40%; }
+    .pname { font-size: 28px; }
+    .index, .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .layer, .cap, .shadow, .cap::before, .chip { transition-duration: .01s !important; }
+    .led.crit { animation: none; }
+}
+</style>
+</head>
+<body>
+<script type="application/json" id="cg-state">__CG_STATE__</script>
+
+<header class="head">
+    <span class="lbl eyebrow">CloudGenie · Control deck</span>
+    <h1>Cloud ops, with an <em>AI&nbsp;co-pilot</em>.</h1>
+    <nav class="tabs" aria-label="Module groups">
+        <button class="lbl on" data-k="all">All</button>
+        <button class="lbl" data-k="overview">Overview</button>
+        <button class="lbl" data-k="ai">AI Tools</button>
+    </nav>
+</header>
+
+<div class="spot" aria-hidden="true"></div>
+<div class="scene" aria-hidden="true"><div class="plane"></div></div>
+<div class="genie sit" id="genie" aria-label="Genie, the CloudGenie assistant">
+<div class="say" id="say"></div>
+<svg viewBox="0 0 112 146" xmlns="http://www.w3.org/2000/svg" role="button" aria-label="Chat with Genie">
+<defs>
+<linearGradient id="gShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9D5FF"/></linearGradient>
+<linearGradient id="gLimb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EAFF"/><stop offset="1" stop-color="#9FB2F5"/></linearGradient>
+<radialGradient id="gGlow"><stop offset="0" stop-color="#9DB4FF"/><stop offset="1" stop-color="#4C6FFF" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse class="gshadow" cx="56" cy="139" rx="30" ry="5" fill="#000" opacity=".45"/>
+<g class="leg-l"><rect class="shin" x="40" y="108" width="12" height="24" rx="6" fill="url(#gLimb)"/><rect class="foot" x="36" y="128" width="18" height="10" rx="5" fill="#4C6FFF"/></g>
+<g class="leg-r"><rect class="shin" x="60" y="108" width="12" height="24" rx="6" fill="url(#gLimb)"/><rect class="foot" x="58" y="128" width="18" height="10" rx="5" fill="#4C6FFF"/></g>
+<g class="upper"><g class="body-bob">
+<g class="arm-l"><rect x="17" y="76" width="12" height="30" rx="6" fill="url(#gLimb)"/><circle cx="23" cy="106" r="6.5" fill="#FFFFFF"/></g>
+<rect x="30" y="72" width="52" height="42" rx="18" fill="url(#gShell)"/>
+<rect x="44" y="84" width="24" height="14" rx="7" fill="#0B1233"/>
+<circle class="core" cx="56" cy="91" r="4" fill="#7F9BFF"/>
+<g class="arm-r"><rect x="83" y="76" width="12" height="30" rx="6" fill="url(#gLimb)"/><circle cx="89" cy="106" r="6.5" fill="#FFFFFF"/></g>
+<rect x="50" y="64" width="12" height="10" rx="4" fill="#9FB2F5"/>
+<g class="head">
+<line x1="56" y1="14" x2="56" y2="5" stroke="#C9D5FF" stroke-width="3" stroke-linecap="round"/>
+<circle class="tip" cx="56" cy="5" r="5" fill="#4C6FFF"/>
+<circle class="tip" cx="56" cy="5" r="10" fill="url(#gGlow)"/>
+<rect x="11" y="30" width="9" height="20" rx="4.5" fill="#9FB2F5"/>
+<rect x="92" y="30" width="9" height="20" rx="4.5" fill="#9FB2F5"/>
+<rect x="16" y="13" width="80" height="56" rx="26" fill="url(#gShell)"/>
+<rect x="24" y="23" width="64" height="36" rx="17" fill="#0B1233"/>
+<path d="M30 28 Q56 20 82 28" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="3" fill="none" stroke-linecap="round"/>
+<g class="eyes"><g class="pupil">
+<ellipse cx="44" cy="40" rx="6" ry="7.5" fill="#8DA6FF"/><ellipse cx="68" cy="40" rx="6" ry="7.5" fill="#8DA6FF"/>
+<circle cx="46" cy="37" r="2" fill="#FFFFFF"/><circle cx="70" cy="37" r="2" fill="#FFFFFF"/>
+</g></g>
+<path d="M50 51 Q56 55.5 62 51" stroke="#8DA6FF" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+<ellipse cx="31" cy="50" rx="4" ry="2.5" fill="#7F9BFF" opacity=".45"/><ellipse cx="81" cy="50" rx="4" ry="2.5" fill="#7F9BFF" opacity=".45"/>
+</g>
+</g></g>
+</svg>
+</div>
+<div class="chip" id="hoverChip"></div>
+<div class="chip sel" id="selChip"></div>
+
+<aside class="panel" aria-live="polite">
+    <div class="swap" id="swap">
+        <span class="lbl kick" id="pKick"></span>
+        <div class="pname" id="pName"></div>
+        <span class="live"><span class="led" id="pLed"></span><span id="pLive"></span></span>
+        <p class="pdesc" id="pDesc"></p>
+        <span class="lbl pmeta" id="pMeta"></span>
+        <button class="go" id="pGo"><span id="pGoTxt">Open module</span><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+    </div>
+    <div class="index" id="index"><span class="lbl">All modules</span></div>
+    <div class="hint">Click a tile to select it · click again or press Enter to open · arrow keys to move</div>
+</aside>
+
+<script>
+(() => {
+"use strict";
+
+/* State from the app (session data). Replaced server-side; falls back to empty. */
+let STATE = {};
+try { STATE = JSON.parse(document.getElementById("cg-state").textContent) || {}; } catch (e) { STATE = {}; }
+
+const I = {
+    dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    monitoring: '<polyline points="2,12 6.5,12 9.5,5 14,19 17,12 22,12"/>',
+    incidents: '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5"/><path d="M12 17.2v.1"/>',
+    status: '<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.5 9"/>',
+    architecture: '<rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/>',
+    deploy: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    secops: '<path d="M12 2.8 19.5 6v5.6c0 4.6-3.2 8-7.5 9.6-4.3-1.6-7.5-5-7.5-9.6V6z"/><path d="m8.8 12 2.3 2.3 4.2-4.4"/>',
+    finops: '<path d="M3.5 20h17"/><path d="m4.5 15.5 4.5-4.5 3.5 3.5 7-7"/><path d="M15 7.5h4.5V12"/>',
+    runbooks: '<path d="M3 5.5c3.2-1.6 6-1.6 9 0v14c-3-1.6-5.8-1.6-9 0z"/><path d="M12 5.5c3-1.6 5.8-1.6 9 0v14c-3.2-1.6-6-1.6-9 0"/>',
+    chat: '<path d="M3.5 5h17v11.5H9.5L4.5 20.5V16.5h-1z"/><path d="M8.5 11h.1M12 11h.1M15.5 11h.1"/>',
+};
+
+if (STATE.theme === "light") document.body.classList.add("light");
+const n = v => (typeof v === "number" && isFinite(v) ? v : null);
+const open = n(STATE.open) || 0, total = n(STATE.incidents) || 0, cpu = n(STATE.cpu);
+const findings = n(STATE.findings), recs = n(STATE.recs), chat = n(STATE.chat) || 0;
+const plural = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+
+// col/row on the deck: Overview 3x2 on the left, AI Tools 2x2 on the right (column 3 is the aisle)
+const MODS = [
+    { id: "dashboard", t: "Dashboard", g: "overview", c: 0, r: 0, page: "Dashboard",
+      d: "One screen for the whole platform: the latest security score, the monthly savings found, open incidents, and what to run next.",
+      m: "Session data · 3 metrics", live: () => ["Live from this session", "ok"] },
+    { id: "monitoring", t: "Monitoring", g: "overview", c: 1, r: 0, page: "Monitoring",
+      d: "Sample CPU, memory and network throughput on demand. Anything above 85% CPU is logged as an incident automatically.",
+      m: "Simulated · Live chart", live: () => cpu === null ? ["No samples yet", "idle"] : [`Last CPU sample ${cpu}%`, cpu > 85 ? "crit" : "ok"] },
+    { id: "incidents", t: "Incident Timeline", g: "overview", c: 2, r: 0, page: "Incidents",
+      d: "Every threshold breach from Monitoring lands here with a timestamp. Resolve incidents one by one as you handle them.",
+      m: "Auto-logged · Resolve in place", live: () => open ? [plural(open, "open incident"), "crit"] : total ? ["All incidents resolved", "ok"] : ["No incidents logged", "ok"] },
+    { id: "status", t: "System Status", g: "overview", c: 0, r: 1, page: "Status",
+      d: "A public-facing status page. It turns amber the moment an incident is open, and back to green once everything is resolved.",
+      m: "Public page · 4 components", live: () => open ? ["Degraded — incident open", "warn"] : ["All systems operational", "ok"] },
+    { id: "architecture", t: "Architecture", g: "overview", c: 1, r: 1, page: "Architecture",
+      d: "How the platform is put together: a CDN and a load balancer in front of two redundant web servers and a shared database.",
+      m: "Reference design · 4 tiers", live: () => ["Diagram · 4 tiers", "idle"] },
+    { id: "deploy", t: "Live Deployments", g: "overview", c: 2, r: 1, page: "Deployments",
+      d: "This same app, self-provisioned on real AWS infrastructure — EC2, a VPC, an internet gateway and security groups — with Terraform.",
+      m: "AWS · Terraform", live: () => ["Deployed on AWS", "ok"] },
+    { id: "secops", t: "SecOps Auditor", g: "ai", c: 4, r: 0, page: "SecOps",
+      d: "Upload a config or log file. Gemini flags risky patterns by severity and writes a Terraform or AWS CLI fix for each one.",
+      m: "Gemini · .txt .json .log", live: () => findings === null ? ["No scan yet", "idle"] : [plural(findings, "finding") + " from last scan", findings ? "warn" : "ok"] },
+    { id: "finops", t: "FinOps Optimizer", g: "ai", c: 5, r: 0, page: "FinOps",
+      d: "A six-month spend trend plus AI recommendations — idle instances, oversized databases, forgotten storage — each with an estimated saving.",
+      m: "Gemini · Cost", live: () => recs === null ? ["No analysis yet", "idle"] : [plural(recs, "recommendation"), "ai"] },
+    { id: "runbooks", t: "Runbooks", g: "ai", c: 4, r: 1, page: "Runbooks",
+      d: "Pick an outage — a database timeout, an expiring certificate, a full disk — and get a structured incident runbook in seconds.",
+      m: "Gemini · 6 templates", live: () => STATE.runbook ? ["Runbook ready", "ai"] : ["6 templates ready", "idle"] },
+    { id: "chat", t: "Ask CloudGenie", g: "ai", c: 5, r: 1, page: "__chat",
+      d: "An assistant for cloud engineering, DevOps, security and cost questions, available from any page in the app.",
+      m: "Gemini · Every page", live: () => chat ? [plural(chat, "message") + " so far", "ai"] : ["Ask anything about cloud ops", "idle"] },
+];
+MODS.forEach((m, i) => { m.no = String(i + 1).padStart(2, "0"); });
+const SAYS = {
+    dashboard: () => "This is the <b>Dashboard</b>: your security score, savings and incidents in one place.",
+    monitoring: () => "<b>Monitoring</b> samples CPU, memory and network. Push CPU past 85% and I log an incident.",
+    incidents: () => open ? "Heads up: there's an <b>open incident</b> waiting for you here." : "<b>Incident Timeline</b>: every alert, timestamped. All quiet right now.",
+    status: () => open ? "<b>System Status</b> is amber: an incident is still open." : "<b>System Status</b> is the public page. All green at the moment.",
+    architecture: () => "Here's how CloudGenie is wired: a <b>CDN</b>, a <b>load balancer</b>, two servers and a database.",
+    deploy: () => "This app really runs on <b>AWS</b>, built with <b>Terraform</b>. Pretty neat, right?",
+    secops: () => "Drop a config or log file into <b>SecOps</b> and I'll flag the risky bits, with fixes.",
+    finops: () => "<b>FinOps</b> hunts for idle and oversized resources, with a saving for each.",
+    runbooks: () => "Pick an outage and I'll write you a step-by-step <b>runbook</b> in seconds.",
+    chat: () => "That's me! Click me or this tile and we can <b>chat</b>."
+};
+
+/* ---------------- build ---------------- */
+const $ = s => document.querySelector(s);
+const plane = $(".plane"), scene = $(".scene");
+const hoverChip = $("#hoverChip"), selChip = $("#selChip");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const LAYERS = 12;
+const key = (c, r) => c + "," + r;
+const modAt = new Map(MODS.map(m => [key(m.c, m.r), m]));
+
+function makeCell(c, r, mod) {
+    const el = document.createElement("div");
+    el.className = "cell " + (mod ? "mod" : "filler");
+    el.dataset.c = c;
+    el.dataset.r = r;
+    const layers = mod ? LAYERS : 3;
+    let html = '<div class="shadow"></div>';
+    for (let k = 0; k < layers; k++) html += '<div class="layer"></div>';
+    html += '<div class="cap">' + (mod
+        ? `<svg viewBox="0 0 24 24">${I[mod.id]}</svg><span class="no">${mod.no}</span><span class="led"></span>`
+        : "") + "</div>";
+    el.innerHTML = html;
+    el.layers = [...el.querySelectorAll(".layer")];
+    el.cap = el.querySelector(".cap");
+    el.shadow = el.querySelector(".shadow");
+    el.h = 0;
+    el.v = 0;
+    el.heat = 0;
+    if (mod) { mod.el = el; el.mod = mod; }
+    plane.appendChild(el);
+    return el;
+}
+
+const fillers = [];
+for (let r = -4; r <= 5; r++) {
+    for (let c = -4; c <= 9; c++) {
+        if (modAt.has(key(c, r))) continue;
+        fillers.push(makeCell(c, r, null));
+    }
+}
+MODS.forEach(m => makeCell(m.c, m.r, m));
+
+const etchO = document.createElement("div"); etchO.className = "etch"; etchO.textContent = "OVERVIEW";
+const etchA = document.createElement("div"); etchA.className = "etch"; etchA.textContent = "AI TOOLS";
+plane.append(etchO, etchA);
+
+// status lights
+MODS.forEach(m => { m.el.querySelector(".led").className = "led " + m.live()[1]; });
+
+// index list
+const index = $("#index");
+MODS.forEach(m => {
+    const b = document.createElement("button");
+    b.innerHTML = `<span class="led ${m.live()[1]}"></span>${m.t}`;
+    b.addEventListener("click", () => select(m, true));
+    m.btn = b;
+    index.appendChild(b);
+});
+
+/* ---------------- layout ---------------- */
+let P = 106, S = 92, G = 14, cx = 0, cy = 0, mobile = false;
+function layout() {
+    const W = innerWidth, H = innerHeight;
+    mobile = W < 900;
+    if (mobile) {
+        P = Math.max(46, Math.min(W * .94 / 5.66, H * .4 / 3.3));
+        cx = W / 2;
+        cy = H * .34;
+    } else {
+        const panelW = Math.min(370, W * .32) + W * .045 + 40;
+        const room = W - panelW - W * .05;
+        P = Math.max(62, Math.min(room * .92 / 5.66, H * .62 / 3.3, 132));
+        cx = W * .05 + room / 2;
+        cy = H * .56;
+    }
+    G = Math.round(P * .13);
+    S = P - G;
+    document.documentElement.style.setProperty("--S", S + "px");
+    document.documentElement.style.setProperty("--R", Math.round(S * .17) + "px");
+    scene.style.left = cx + "px";
+    scene.style.top = cy + "px";
+    for (const el of plane.querySelectorAll(".cell")) {
+        const c = +el.dataset.c, r = +el.dataset.r;
+        el.style.left = ((c - 3) * P + G / 2) + "px";
+        el.style.top = ((r - 1) * P + G / 2) + "px";
+        if (!el.mod) {
+            const dx = c - 2.5, dy = (r - .5) * 1.25;
+            const op = Math.max(0, 1 - Math.hypot(dx, dy) / 6.2);
+            el.style.setProperty("--op", (Math.pow(op, 1.25) * .95).toFixed(3));
+            el.style.display = op < .04 ? "none" : "";
+        }
+    }
+    etchO.style.left = (-3 * P + G / 2 + 4) + "px";
+    etchO.style.top = (P + G / 2 + 10) + "px";
+    etchA.style.left = (1 * P + G / 2 + 4) + "px";
+    etchA.style.top = (P + G / 2 + 10) + "px";
+    applyHeights(true);
+}
+
+/* ---------------- tile heights ---------------- */
+let sel = null, hover = null, group = "all", intro = 0;
+function target(el) {
+    if (!el.mod) return S * .05;
+    if (intro < 1 && !el.risen) return 0;
+    const m = el.mod;
+    if (group !== "all" && m.g !== group) return S * .04;
+    if (m === sel) return S * .5;
+    if (m === hover) return S * .24;
+    return S * .13;
+}
+function setH(el, h) {
+    el.h = h;
+    const N = el.layers.length;
+    el.layers.forEach((L, k) => { L.style.transform = `translateZ(${(h * (k + 1) / (N + 1)).toFixed(2)}px)`; });
+    el.cap.style.transform = `translateZ(${h.toFixed(2)}px)`;
+    const s = 1 + h / S * .5;
+    el.shadow.style.transform = `translate(${h * .18}px, ${h * .18}px) scale(${(.92 * s).toFixed(3)})`;
+}
+const allCells = [...plane.querySelectorAll(".cell")];
+function applyHeights(all) {
+    for (const el of allCells) {
+        if (all) setH(el, target(el));
+        if (el.mod) {
+            el.classList.toggle("sel", el.mod === sel);
+            el.classList.toggle("dim", group !== "all" && el.mod.g !== group);
+        }
+    }
+}
+
+/* ---------------- panel ---------------- */
+const pKick = $("#pKick"), pName = $("#pName"), pLed = $("#pLed"), pLive = $("#pLive"), pDesc = $("#pDesc"), pMeta = $("#pMeta"), pGoTxt = $("#pGoTxt");
+function fillPanel(m, animate) {
+    const [txt, tone] = m.live();
+    pKick.textContent = `${m.no} · ${m.g === "ai" ? "AI Tools" : "Overview"}`;
+    pName.textContent = m.t;
+    pLed.className = "led " + tone;
+    pLive.textContent = txt;
+    pDesc.textContent = m.d;
+    pMeta.textContent = m.m;
+    pGoTxt.textContent = m.page === "__chat" ? "Open the assistant" : `Open ${m.t}`;
+    MODS.forEach(x => x.btn.classList.toggle("on", x === m));
+    if (animate && !reduce) {
+        $("#swap").animate([{ transform: "translateY(10px)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+}
+function select(m, animate) {
+    if (sel === m) return;
+    sel = m;
+    if (group !== "all" && m.g !== group) setGroup("all");
+    applyHeights(false);
+    fillPanel(m, animate);
+    genieGo(m);
+}
+
+/* ---------------- navigation into the app ---------------- */
+function openModule(m) {
+    try {
+        const D = window.parent.document;
+        if (m.page === "__chat") {
+            const b = D.querySelector(".st-key-floating_chat_btn button");
+            if (b) b.click();
+            return;
+        }
+        const b = [...D.querySelectorAll(".st-key-navrow button")].find(x => x.innerText.trim() === m.page);
+        if (b) b.click();
+    } catch (e) { /* not embedded: nothing to open */ }
+}
+$("#pGo").addEventListener("click", () => sel && openModule(sel));
+
+/* ---------------- tabs ---------------- */
+const tabs = [...document.querySelectorAll(".tabs button")];
+function setGroup(k) {
+    group = k;
+    tabs.forEach(b => b.classList.toggle("on", b.dataset.k === k));
+    if (k !== "all" && sel && sel.g !== k) { sel = MODS.find(m => m.g === k); fillPanel(sel, true); }
+    applyHeights(false);
+}
+tabs.forEach(b => b.addEventListener("click", () => setGroup(b.dataset.k)));
+
+/* ---------------- pointer ---------------- */
+plane.addEventListener("click", e => {
+    const el = e.target.closest(".cell.mod");
+    if (!el) return;
+    if (el.mod === sel) openModule(sel);
+    else select(el.mod, true);
+});
+plane.addEventListener("pointerover", e => {
+    const el = e.target.closest(".cell.mod");
+    const m = el ? el.mod : null;
+    if (m === hover) return;
+    hover = m;
+    applyHeights(false);
+});
+plane.addEventListener("pointerleave", () => { hover = null; applyHeights(false); });
+
+let mx = 0, my = 0, tx = 0, ty = 0, px = -9999, py = -9999;
+const spot = $(".spot");
+addEventListener("pointermove", e => {
+    mx = e.clientX / innerWidth - .5;
+    my = e.clientY / innerHeight - .5;
+    px = e.clientX;
+    py = e.clientY;
+    spot.classList.add("on");
+    // share the pointer with the page (glow, grid and Genie's eyes)
+    try {
+        const fr = frameElement.getBoundingClientRect();
+        if (window.parent.cgPoint) window.parent.cgPoint(e.clientX + fr.left, e.clientY + fr.top);
+    } catch (err) {}
+});
+document.documentElement.addEventListener("pointerleave", () => { px = py = -9999; spot.classList.remove("on"); });
+
+/* projected tile centres, for the cursor ripple */
+function measureCenters() {
+    for (const el of allCells) {
+        const b = el.getBoundingClientRect();
+        el.cx = b.left + b.width / 2;
+        el.cy = b.top + b.height / 2;
+    }
+}
+// keep page scrolling natural: wheel goes to the Streamlit page
+addEventListener("wheel", e => {
+    try { window.parent.document.querySelector('[data-testid="stMain"]').scrollBy({ top: e.deltaY }); } catch (err) {}
+}, { passive: true });
+
+/* ---------------- keyboard ---------------- */
+addEventListener("keydown", e => {
+    if (!sel) return;
+    const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (e.key === "Enter") { openModule(sel); return; }
+    const mv = moves[e.key];
+    if (!mv) return;
+    e.preventDefault();
+    let c = sel.c, r = sel.r;
+    for (let step = 0; step < 6; step++) {
+        c += mv[0]; r += mv[1];
+        const m = modAt.get(key(c, r));
+        if (m) { select(m, true); return; }
+    }
+});
+
+/* ---------------- frame: chips + gentle tilt ---------------- */
+function placeChip(chip, m, show) {
+    if (!m || !show) { chip.classList.remove("show"); return; }
+    const rc = m.el.cap.getBoundingClientRect();
+    chip.textContent = m.t;
+    const half = chip.offsetWidth / 2 + 8;
+    chip.style.left = Math.max(half, Math.min(innerWidth - half, rc.left + rc.width / 2)) + "px";
+    chip.style.top = (rc.top - 8) + "px";
+    chip.classList.add("show");
+}
+let lastT = performance.now(), frameNo = 0;
+function frame(now) {
+    now = now || performance.now();
+    const dt = Math.min(.05, (now - lastT) / 1000);
+    lastT = now;
+    if (++frameNo % 30 === 1) measureCenters();
+
+    // springs: every tile eases to its target height plus a ripple near the cursor
+    const R2 = (P * 1.35) ** 2;
+    for (const el of allCells) {
+        if (el.style.display === "none") continue;
+        const d2 = (el.cx - px) ** 2 + (el.cy - py) ** 2;
+        const heat = reduce ? 0 : Math.exp(-d2 / R2);
+        if (Math.abs(heat - el.heat) > .01) { el.heat = heat; el.style.setProperty("--heat", heat.toFixed(3)); }
+        const goal = target(el) + heat * S * (el.mod ? .12 : .2);
+        if (reduce) { if (Math.abs(goal - el.h) > .05) setH(el, goal); continue; }
+        el.v += (goal - el.h) * 190 * dt;
+        el.v *= Math.exp(-17 * dt);
+        const h = el.h + el.v * dt;
+        if (Math.abs(h - el.h) > .02 || Math.abs(goal - el.h) > .05) setH(el, h);
+    }
+    spot.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+    if (gReady) placeGenie();
+
+    const k = reduce ? 0 : .07;
+    tx += (mx - tx) * k;
+    ty += (my - ty) * k;
+    const rx = 56 + (reduce ? 0 : ty * -4);
+    const rz = -45 + (reduce ? 0 : tx * 5);
+    plane.style.transform = `rotateX(${rx.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg)`;
+    placeChip(selChip, sel, true);
+    placeChip(hoverChip, hover, hover && hover !== sel);
+    requestAnimationFrame(frame);
+}
+
+/* ---------------- Genie ---------------- */
+const genie = $("#genie"), sayEl = $("#say"), gsvg = genie.querySelector("svg"), panelEl = $(".panel");
+const store = (() => { try { return window.sessionStorage; } catch (e) { return null; } })();
+let gReady = false, gSpot = null, gFrom = null, gTo = null, gT0 = 0, gDur = 0, gPending = null, gTyping = 0, gHideT = 0, gIdleT = 0, gBusy = true;
+let gx = 0, gy = 0;
+const cellAt = (c, r) => allCells.find(el => +el.dataset.c === c && +el.dataset.r === r);
+function cellPoint(el) {
+    const b = el.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 - S * .06 };
+}
+// Genie is ~1.5 tiles tall, so it stands two rows in front of the modules (row 3) and never hides one.
+// On the AI Tools side it steps one column left so it stays clear of the side panel.
+// Phones tilt the deck differently, so there it parks in the one empty pocket bottom-right.
+function standCell(m) {
+    if (mobile) return cellAt(3, 3);
+    return cellAt(m.g === "ai" ? m.c - 1 : m.c, 3);
+}
+function placeGenie() {
+    genie.style.setProperty("--gw", Math.round(P * (mobile ? .82 : .9)) + "px");
+    if (gTo) {
+        const t = Math.min(1, (performance.now() - gT0) / gDur);
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const a = gFrom, b = cellPoint(gTo);
+        gx = a.x + (b.x - a.x) * e;
+        gy = a.y + (b.y - a.y) * e;
+        if (t >= 1) {
+            gSpot = gTo; gTo = null;
+            genie.classList.remove("walk");
+            const done = gPending; gPending = null;
+            if (done) done();
+        }
+    } else if (gSpot) {
+        const p = cellPoint(gSpot);
+        gx = p.x; gy = p.y;
+    }
+    genie.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) translate(-50%, -94%)`;
+    genie.style.left = "0px";
+    genie.style.top = "0px";
+    // keep the speech bubble on screen
+    // opens to the right only when that fits before the side panel; otherwise below-left
+    const pr = panelEl.getBoundingClientRect();
+    const limit = (pr.width && pr.left > gx) ? pr.left : innerWidth;
+    sayEl.classList.toggle("below", mobile);
+    sayEl.classList.toggle("flip", !mobile && gx + P * .45 + 262 > limit - 8);
+}
+function say(html, hold) {
+    clearInterval(gTyping);
+    clearTimeout(gHideT);
+    const plain = html.replace(/<[^>]+>/g, "");
+    let i = 0;
+    sayEl.classList.add("on");
+    const step = () => {
+        i = Math.min(plain.length, i + 2);
+        // reveal characters while keeping the <b> markup intact
+        let out = "", seen = 0, inTag = false;
+        for (const ch of html) {
+            if (ch === "<") inTag = true;
+            if (inTag) { out += ch; if (ch === ">") inTag = false; continue; }
+            if (seen < i) out += ch;
+            seen++;
+        }
+        sayEl.innerHTML = out + (i < plain.length ? '<span class="caret"></span>' : "");
+        if (i >= plain.length) {
+            clearInterval(gTyping);
+            gHideT = setTimeout(() => sayEl.classList.remove("on"), hold || 5200);
+        }
+    };
+    if (reduce) { i = plain.length - 2; step(); return; }
+    gTyping = setInterval(step, 30);
+}
+function walkTo(cell, then) {
+    if (!cell) { if (then) then(); return; }
+    const from = gTo ? { x: gx, y: gy } : (gSpot ? cellPoint(gSpot) : { x: gx, y: gy });
+    const to = cellPoint(cell);
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    if (dist < 4) { gSpot = cell; gTo = null; genie.classList.remove("walk"); if (then) then(); return; }
+    gFrom = from; gTo = cell; gT0 = performance.now();
+    gDur = reduce ? 1 : Math.max(450, dist / (P * 1.9) * 1000);
+    gPending = then || null;
+    genie.classList.toggle("left", to.x < from.x);
+    genie.classList.add("walk");
+    sayEl.classList.remove("on");
+}
+function genieGo(m) {
+    if (!gReady || gBusy) return;
+    walkTo(standCell(m), () => { genie.classList.remove("left"); say(SAYS[m.id]()); });
+}
+function wave(ms) {
+    genie.classList.add("wave");
+    setTimeout(() => genie.classList.remove("wave"), ms);
+}
+const TIPS = [
+    "Tip: click a tile twice to <b>open</b> it.",
+    "Tip: the <b>arrow keys</b> move between tiles.",
+    "Psst, I'm clickable. Ask me <b>anything</b> about the cloud.",
+];
+let tipN = 0;
+function idleTips() {
+    clearInterval(gIdleT);
+    gIdleT = setInterval(() => {
+        if (gBusy || gTo || sayEl.classList.contains("on")) return;
+        say(TIPS[tipN++ % TIPS.length], 4200);
+    }, 16000);
+}
+function standUp(then) {
+    genie.classList.remove("sit");
+    setTimeout(then, reduce ? 0 : 650);
+}
+function startGenie() {
+    gReady = true;
+    const seat = cellAt(3, 3);
+    const greeted = store && store.getItem("cgGenieGreeted") === "1";
+    if (greeted) {
+        genie.classList.remove("sit");
+        gSpot = standCell(sel) || seat;
+        gBusy = false;
+        setTimeout(() => { wave(1400); say("Welcome back! Pick a tile and I'll walk you through it.", 4200); }, 700);
+        idleTips();
+        return;
+    }
+    gSpot = seat;
+    let started = false;
+    const greet = () => {
+        if (started) return;
+        started = true;
+        standUp(() => {
+            wave(2600);
+            say("Hey there, you made it! Need some <b>guidance or help</b>? Ask me about <b>AWS, DevOps, security</b> or <b>cutting costs</b> — just click me.", 6500);
+            if (store) store.setItem("cgGenieGreeted", "1");
+            setTimeout(() => {
+                gBusy = false;
+                genieGo(sel);
+                idleTips();
+            }, reduce ? 800 : 8200);
+        });
+    };
+    addEventListener("pointermove", greet, { once: true });
+    setTimeout(greet, 2200);
+}
+gsvg.addEventListener("pointerenter", () => {
+    genie.classList.add("hover");
+    if (!gTo && !gBusy) say("Click me to chat!", 2200);
+});
+gsvg.addEventListener("pointerleave", () => genie.classList.remove("hover"));
+gsvg.addEventListener("click", e => {
+    e.stopPropagation();
+    say("Opening the chat…", 1500);
+    openModule(MODS.find(m => m.id === "chat"));
+});
+function genieEyes(x, y) {
+    const b = genie.getBoundingClientRect();
+    const hx = b.left + b.width / 2, hy = b.top + b.height * .28;
+    const flip = genie.classList.contains("left") ? -1 : 1;
+    genie.style.setProperty("--ex", (Math.max(-1, Math.min(1, (x - hx) / 220)) * flip).toFixed(3));
+    genie.style.setProperty("--ey", Math.max(-1, Math.min(1, (y - hy) / 220)).toFixed(3));
+}
+addEventListener("pointermove", e => genieEyes(e.clientX, e.clientY));
+
+/* ---------------- start ---------------- */
+layout();
+addEventListener("resize", () => { layout(); measureCenters(); });
+select(MODS[0], false);
+plane.style.transform = "rotateX(56deg) rotateZ(-45deg)";
+// tiles rise one after another
+MODS.forEach((m, i) => {
+    setTimeout(() => {
+        m.el.risen = true;
+        if (i === MODS.length - 1) intro = 1;
+    }, reduce ? 0 : 120 + i * 70);
+});
+measureCenters();
+startGenie();
+frame();
+})();
+</script>
+</body>
+</html>

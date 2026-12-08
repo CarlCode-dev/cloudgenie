@@ -1,6 +1,11 @@
 [theme]
-primaryColor="#38E1FF"
-backgroundColor="#0A0F1E"
-secondaryBackgroundColor="#111A2E"
-textColor="#E6F1FF"
-font="sans serif"
+base="dark"
+primaryColor="#4C6FFF"
+backgroundColor="#060A18"
+secondaryBackgroundColor="#121A38"
+textColor="#EEF2FF"
+font="Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap"
+headingFont="Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap"
+codeFont="DM Mono:https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap"
+baseRadius="10px"
+chartCategoricalColors=["#7F9BFF", "#EEF2FF", "#3DD68C", "#F2B53A"]
